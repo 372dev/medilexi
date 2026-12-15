@@ -1,6 +1,6 @@
 # Medi Lexi
 
-**v1.309** · [medilexi.vercel.app](https://medilexi.vercel.app) · Built by [372dev](https://github.com/372dev)
+**v1.309** · [interlexi.com/medical](https://interlexi.com/medical) · Built by [372dev](https://github.com/372dev)
 
 A multilingual medical terminology reference and study platform for students, medical interpreters, and translators. A structured glossary plus flashcards, word-part breakdowns, and certification-style practice exams.
 
@@ -9,7 +9,7 @@ A multilingual medical terminology reference and study platform for students, me
 - **Practice + timed exams** over a curated word-part question bank
 - Flashcards (study & quiz) · day / night theme · IME-safe fuzzy search
 
-Built with Next.js 14 (App Router), TypeScript, Fuse.js, and Supabase. Auto-deploys to Vercel on every push.
+Built with Next.js 14 (App Router), TypeScript, Fuse.js, and Supabase. Auto-deploys to Vercel on every push. The canonical domain is interlexi.com, with the glossary under `/medical`; the old medilexi.vercel.app address 301-redirects there path for path.
 
 ---
 
@@ -18,11 +18,11 @@ Built with Next.js 14 (App Router), TypeScript, Fuse.js, and Supabase. Auto-depl
 ```bash
 git clone https://github.com/372dev/medilexi
 cd medilexi
-npm install
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000)
+Open [http://localhost:3000/medical](http://localhost:3000/medical)
 
 ---
 

@@ -9,7 +9,10 @@ const OLD_HOST = 'medilexi.vercel.app'
 export function middleware(request: NextRequest) {
   const host = request.headers.get('host')
 
-  if (host === OLD_HOST) {
+  // /api/health is exempt: Vercel Cron may call it on the deployment's own
+  // *.vercel.app host and does not follow redirects, so a 301 would skip the
+  // Supabase keepalive query.
+  if (host === OLD_HOST && request.nextUrl.pathname !== '/api/health') {
     const url = new URL(
       request.nextUrl.pathname + request.nextUrl.search,
       `https://${CANONICAL_HOST}`,

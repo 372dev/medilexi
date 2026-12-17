@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReviewEntry } from '@/lib/review-batches'
 import type { ReviewLang } from '@/lib/review-langs'
 import { LANG_META } from '@/lib/review-langs'
@@ -9,7 +9,10 @@ import { RV_COPY } from '@/lib/review-copy'
 type Verdict = 'ok' | 'fix' | null
 // Generic target edit: h = head, l = lay, d = definition, n = note.
 type Edit = { v: Verdict; h?: string; l?: string; d?: string; n?: string }
-type State = Record<string, Edit>
+export type State = Record<string, Edit>
+
+/** Set when the page is a weekly packet (/review/<lang>/weekly). */
+export type PacketInfo = { id: string; no: number; est: number; hl: number }
 
 export default function ReviewClient({
   lang,
@@ -17,16 +20,54 @@ export default function ReviewClient({
   title,
   entries,
   reviewKey,
+  packet,
+  initial,
 }: {
   lang: ReviewLang
   slug: string
   title: string
   entries: ReviewEntry[]
   reviewKey: string
+  packet?: PacketInfo
+  initial?: State      // verdicts already saved on the server for this packet
 }) {
   const c = RV_COPY[lang]
   const MAX_D = LANG_META[lang].dLimit
-  const storageKey = `medilexi-review-${lang}-${slug}`
+  const storageKey = packet ? `medilexi-weekly-${lang}-${packet.id}` : `medilexi-review-${lang}-${slug}`
+  const [complete, setComplete] = useState(false)
+  const [moreBusy, setMoreBusy] = useState(false)
+
+  // Active reviewing time, for calibrating the packet weights
+  // (REVIEW_STAGE.md). Counts 5 s ticks only while the tab is visible and the
+  // reviewer touched the page in the last 2 minutes, so a tab left open
+  // overnight doesn't count. Kept in localStorage so a reload keeps it.
+  const elapsed = useRef(0)
+  const lastActive = useRef(0)
+  useEffect(() => {
+    if (!packet) return
+    const tKey = `${storageKey}-t`
+    elapsed.current = Number(localStorage.getItem(tKey) ?? 0) || 0
+    lastActive.current = Date.now()
+    const mark = () => {
+      lastActive.current = Date.now()
+    }
+    const evs = ['keydown', 'pointerdown', 'scroll', 'input'] as const
+    evs.forEach((ev) => window.addEventListener(ev, mark, { passive: true }))
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - lastActive.current < 120000) {
+        elapsed.current += 5
+        try {
+          localStorage.setItem(tKey, String(elapsed.current))
+        } catch {
+          /* storage full: the measurement is a nice-to-have */
+        }
+      }
+    }, 5000)
+    return () => {
+      window.clearInterval(id)
+      evs.forEach((ev) => window.removeEventListener(ev, mark))
+    }
+  }, [packet, storageKey])
 
   const [state, setState] = useState<State>({})
   const [filter, setFilter] = useState<'all' | 'todo' | 'flag' | 'fix'>('all')
@@ -41,6 +82,7 @@ export default function ReviewClient({
     try {
       const raw = localStorage.getItem(storageKey)
       if (raw) setState(JSON.parse(raw) as State)
+      else if (initial) setState(initial)
     } catch {
       /* corrupt or unavailable storage just means starting fresh */
     }
@@ -87,7 +129,7 @@ export default function ReviewClient({
       entries.flatMap((e) => {
         const s = state[e.k]
         if (!s || (!s.v && !s.n)) return []
-        const row: Record<string, string> = { en_h: e.k, verdict: s.v ?? 'commentaire' }
+        const row: Record<string, string> = { en_h: e.k, verdict: s.v ?? (packet ? 'note' : 'commentaire') }
         // Neutral field names (h/l/d) so one shape serves every language; the
         // pull script maps them back onto {lang}_h / {lang}_l / d_{lang}.
         if (s.h !== undefined && s.h !== e.th) row.h = s.h
@@ -96,7 +138,7 @@ export default function ReviewClient({
         if (s.n) row.note = s.n
         return [row]
       }),
-    [entries, state],
+    [entries, state, packet],
   )
 
   async function send() {
@@ -107,6 +149,35 @@ export default function ReviewClient({
     setSending(true)
     setSaid('')
     setFallback('')
+    if (packet) {
+      try {
+        const res = await fetch('/api/review/packets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-review-key': reviewKey },
+          body: JSON.stringify({
+            action: 'submit',
+            lang,
+            packetId: packet.id,
+            payload,
+            elapsedSec: elapsed.current,
+          }),
+        })
+        const j = (await res.json().catch(() => ({}))) as { judged?: number; total?: number; complete?: boolean }
+        if (res.ok) {
+          setComplete(Boolean(j.complete))
+          setSaid(j.complete ? c.w.packetDone : `${c.w.saved} ${j.judged ?? 0} / ${j.total ?? entries.length}`)
+        } else {
+          setSaid(c.sendFailed)
+          setFallback(JSON.stringify(payload, null, 1))
+        }
+      } catch {
+        setSaid(c.sendFailed)
+        setFallback(JSON.stringify(payload, null, 1))
+      } finally {
+        setSending(false)
+      }
+      return
+    }
     try {
       const res = await fetch('/api/submissions', {
         method: 'POST',
@@ -129,6 +200,22 @@ export default function ReviewClient({
     }
   }
 
+  async function nextPacket() {
+    setMoreBusy(true)
+    try {
+      const res = await fetch('/api/review/packets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-review-key': reviewKey },
+        body: JSON.stringify({ action: 'new', lang }),
+      })
+      if (!res.ok) throw new Error()
+      window.location.reload()
+    } catch {
+      setSaid(c.w.failed)
+      setMoreBusy(false)
+    }
+  }
+
   const pct = entries.length ? Math.round((done / entries.length) * 100) : 0
 
   return (
@@ -138,8 +225,13 @@ export default function ReviewClient({
         <h1 className="mt-2 text-3xl" style={{ fontFamily: 'var(--b-display)', fontWeight: 600, color: 'var(--b-text)' }}>
           {title} · {entries.length} {c.termsWord}
         </h1>
+        {packet && (
+          <p className="mt-2 font-semibold" style={{ color: 'var(--b-dim)' }}>
+            {c.w.packetLabel} {packet.no} · ~{Math.round(packet.est)} {c.w.minutes} · {packet.hl} {c.w.hlWord}
+          </p>
+        )}
         <p className="mt-3 max-w-[64ch]" style={{ color: 'var(--b-dim)' }}>
-          {c.intro}
+          {packet ? c.w.intro : c.intro}
         </p>
 
         <details className="b-card mt-5 px-4 py-3">
@@ -208,7 +300,7 @@ export default function ReviewClient({
           return (
             <article
               key={e.k}
-              className={`b-card overflow-hidden${s?.v === 'ok' ? ' rv-ok' : ''}${s?.v === 'fix' ? ' rv-fix' : ''}`}
+              className={`b-card overflow-hidden${packet && e.fg.length ? ' rv-hl' : ''}${s?.v === 'ok' ? ' rv-ok' : ''}${s?.v === 'fix' ? ' rv-fix' : ''}`}
             >
               <div className="flex flex-wrap items-baseline gap-2 px-4 pt-3">
                 <span className="rv-idx">{String(i + 1).padStart(2, '0')}</span>
@@ -224,6 +316,16 @@ export default function ReviewClient({
                   ))}
                 </span>
               </div>
+
+              {packet && e.fg.some((f) => f !== 'cn') && (
+                <ul className="rv-why mx-4 mt-2">
+                  {e.fg
+                    .filter((f) => f !== 'cn')
+                    .map((f) => (
+                      <li key={f}>{c.flagHelp[f]}</li>
+                    ))}
+                </ul>
+              )}
 
               {e.cn && (
                 <div
@@ -318,7 +420,7 @@ export default function ReviewClient({
           {c.submitTitle}
         </h2>
         <p className="mt-2 max-w-[66ch]" style={{ color: 'var(--b-dim)' }}>
-          {c.submitIntro}
+          {packet ? c.w.submitIntro : c.submitIntro}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button
@@ -329,6 +431,11 @@ export default function ReviewClient({
           >
             {sending ? c.sending : `${c.submitBtn} (${payload.length})`}
           </button>
+          {packet && complete && (
+            <button type="button" className="b-btn b-focus px-5 py-2.5" disabled={moreBusy} onClick={nextPacket}>
+              {moreBusy ? c.w.creating : c.w.moreBtn}
+            </button>
+          )}
           <span role="status" aria-live="polite" style={{ color: 'var(--b-primary)', fontWeight: 600 }}>
             {said}
           </span>

@@ -8,7 +8,8 @@ import type { ReviewLang } from './review-langs'
  * until Phase 2.
  *
  * No em dashes anywhere (CLAUDE.md 2). Flag keys are the language-neutral ones
- * from review-batches.flagsFor: num | long | sent | same.
+ * from review-batches.flagsFor (num | long | sent | same) plus the weekly
+ * highlight reasons from review-packets (lay | cn).
  */
 export type RvCopy = {
   eyebrow: string
@@ -42,9 +43,32 @@ export type RvCopy = {
   sendFailed: string
   levels: Record<number, string>
   flagHelp: Record<string, string>
+  w: WeeklyCopy          // the weekly packet page (/review/<lang>/weekly)
+}
+
+export type WeeklyCopy = {
+  title: string
+  intro: string
+  coverage: string       // followed by " x / y"
+  startBtn: string       // no packet yet
+  moreBtn: string        // after a finished packet
+  creating: string
+  allDone: string
+  pastTitle: string
+  cols: { no: string; entries: string; hl: string; est: string; real: string; done: string }
+  open: string           // status of an unfinished packet
+  packetLabel: string    // "Packet" before the number
+  minutes: string        // unit after a number of minutes
+  hlWord: string         // "highlighted" after a count
+  submitIntro: string
+  saved: string          // followed by " x / y"
+  packetDone: string
+  failed: string
 }
 
 const FLAG_HELP_EN: Record<string, string> = {
+  lay: 'Entries with an everyday term are always highlighted. Check that patients really say it.',
+  cn: 'We left a specific question on this entry.',
   num: 'The definition contains a number. Check it is not a country-variable threshold (reword) rather than an invariant fact (keep).',
   long: 'The definition is over the character limit.',
   sent: 'The definition looks like more than one sentence.',
@@ -88,6 +112,25 @@ const EN: RvCopy = {
   sendFailed: 'Sending failed. Copy the text below and email it to us.',
   levels: { 3: 'Essential', 2: 'Important', 1: 'Good to know' },
   flagHelp: FLAG_HELP_EN,
+  w: {
+    title: 'Weekly review',
+    intro: 'One packet is about 30 minutes of work. The entries we have doubts about are highlighted with the reason; the rest only need a quick check. If you want to do more in a week, ask for another packet.',
+    coverage: 'Reviewed so far:',
+    startBtn: "Start this week's packet",
+    moreBtn: 'Get another packet',
+    creating: 'Preparing…',
+    allDone: 'Every entry has been reviewed.',
+    pastTitle: 'Packets',
+    cols: { no: 'No.', entries: 'Entries', hl: 'Highlighted', est: 'Estimate', real: 'Measured', done: 'Finished' },
+    open: 'in progress',
+    packetLabel: 'Packet',
+    minutes: 'min',
+    hlWord: 'highlighted',
+    submitIntro: 'Your verdicts are saved on our server. You can save part-way; the packet is finished once every entry is marked OK or to-fix.',
+    saved: 'Saved. Judged:',
+    packetDone: 'Packet finished. Thank you!',
+    failed: 'Could not reach the server. Please try again in a moment.',
+  },
 }
 
 const FR: RvCopy = {
@@ -132,6 +175,27 @@ const FR: RvCopy = {
     long: 'La définition dépasse 260 caractères.',
     sent: "La définition semble contenir plus d'une phrase.",
     same: "Le terme français est identique à l'anglais. C'est souvent correct (Palpitation, Migraine) ; vérifiez seulement qu'il ne s'agit pas d'un oubli de traduction.",
+    lay: "Les fiches avec un terme courant sont toujours signalées. Vérifiez qu'un patient emploie réellement ce mot.",
+    cn: 'Nous avons laissé une question précise sur cette fiche.',
+  },
+  w: {
+    title: 'Révision hebdomadaire',
+    intro: "Un lot représente environ 30 minutes de travail. Les fiches qui nous font douter sont mises en évidence, avec la raison ; les autres demandent seulement une vérification rapide. Si vous souhaitez en faire davantage dans la semaine, demandez un lot supplémentaire.",
+    coverage: "Fiches révisées jusqu'ici :",
+    startBtn: 'Commencer le lot de la semaine',
+    moreBtn: 'Recevoir un autre lot',
+    creating: 'Préparation…',
+    allDone: 'Toutes les fiches ont été révisées.',
+    pastTitle: 'Lots',
+    cols: { no: 'N°', entries: 'Fiches', hl: 'En évidence', est: 'Estimé', real: 'Mesuré', done: 'Terminé le' },
+    open: 'en cours',
+    packetLabel: 'Lot',
+    minutes: 'min',
+    hlWord: 'en évidence',
+    submitIntro: "Vos décisions sont enregistrées sur notre serveur. Vous pouvez enregistrer en cours de route ; le lot est terminé quand chaque fiche est marquée correcte ou à corriger.",
+    saved: 'Enregistré. Fiches jugées :',
+    packetDone: 'Lot terminé. Merci !',
+    failed: "Impossible de joindre le serveur. Réessayez dans un instant.",
   },
 }
 
@@ -178,6 +242,27 @@ const KO: RvCopy = {
     long: '정의가 160자를 넘습니다.',
     sent: '정의가 한 문장보다 길어 보입니다.',
     same: '한국어 용어가 영어와 동일합니다. 대개 정상이지만, 번역 누락은 아닌지 확인하세요.',
+    lay: '일상어가 있는 항목은 항상 강조합니다. 환자가 실제로 이 말을 쓰는지 확인해 주세요.',
+    cn: '이 항목에 남겨 둔 확인 요청이 있습니다.',
+  },
+  w: {
+    title: '주간 검수',
+    intro: '한 묶음은 약 30분 분량입니다. 의심되는 항목은 이유와 함께 강조되어 있고, 나머지는 빠르게 확인만 하면 됩니다. 한 주에 더 하고 싶으면 다음 묶음을 받을 수 있습니다.',
+    coverage: '지금까지 검수:',
+    startBtn: '이번 주 묶음 시작',
+    moreBtn: '다음 묶음 받기',
+    creating: '준비 중…',
+    allDone: '모든 항목의 검수를 마쳤습니다.',
+    pastTitle: '묶음 기록',
+    cols: { no: '번호', entries: '항목', hl: '강조', est: '예상', real: '실제', done: '완료일' },
+    open: '진행 중',
+    packetLabel: '묶음',
+    minutes: '분',
+    hlWord: '개 강조',
+    submitIntro: '판정은 서버에 저장됩니다. 중간에 저장해도 되며, 모든 항목을 정상 또는 수정 필요로 표시하면 묶음이 완료됩니다.',
+    saved: '저장됨. 판정한 항목:',
+    packetDone: '묶음을 마쳤습니다. 수고하셨습니다!',
+    failed: '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
   },
 }
 

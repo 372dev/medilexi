@@ -135,3 +135,124 @@ export async function pingDb(): Promise<void> {
     throw new Error(`Ping failed with status ${res.status}`)
   }
 }
+
+// ---------------------------------------------------------------------------
+// Weekly review packets (migration 0004). Same rules as above: service role,
+// server only, status codes only in errors.
+
+export type ReviewPacket = {
+  id: string
+  lang: string
+  no: number
+  en_hs: string[]
+  hl_count: number
+  est_minutes: number
+  elapsed_sec: number | null
+  created_at: string
+  completed_at: string | null
+}
+
+export type ReviewResult = {
+  packet_id: string
+  lang: string
+  en_h: string
+  verdict: 'ok' | 'fix' | 'note'
+  h?: string | null
+  l?: string | null
+  d?: string | null
+  note?: string | null
+}
+
+async function rest(path: string, init: RequestInit = {}): Promise<Response> {
+  const { url, key, ready } = config()
+  if (!ready) throw new DbNotConfiguredError()
+  return fetch(`${url}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: key!,
+      Authorization: `Bearer ${key!}`,
+      'Content-Type': 'application/json',
+      ...(init.headers as Record<string, string> | undefined),
+    },
+    cache: 'no-store',
+  })
+}
+
+/** Every packet for a language, oldest first. */
+export async function listPackets(lang: string): Promise<ReviewPacket[]> {
+  const res = await rest(`review_packets?lang=eq.${encodeURIComponent(lang)}&order=no.asc`)
+  if (!res.ok) throw new Error(`Packets fetch failed with status ${res.status}`)
+  return (await res.json()) as ReviewPacket[]
+}
+
+export async function getPacket(id: string): Promise<ReviewPacket | null> {
+  const res = await rest(`review_packets?id=eq.${encodeURIComponent(id)}&limit=1`)
+  if (!res.ok) throw new Error(`Packet fetch failed with status ${res.status}`)
+  const rows = (await res.json()) as ReviewPacket[]
+  return rows[0] ?? null
+}
+
+export async function createPacket(row: {
+  lang: string
+  no: number
+  en_hs: string[]
+  hl_count: number
+  est_minutes: number
+}): Promise<ReviewPacket> {
+  const res = await rest('review_packets', {
+    method: 'POST',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify(row),
+  })
+  if (!res.ok) throw new Error(`Packet insert failed with status ${res.status}`)
+  const rows = (await res.json()) as ReviewPacket[]
+  return rows[0]
+}
+
+export async function completePacket(id: string, elapsedSec: number | null): Promise<void> {
+  const res = await rest(`review_packets?id=eq.${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ completed_at: new Date().toISOString(), elapsed_sec: elapsedSec }),
+  })
+  if (!res.ok) throw new Error(`Packet update failed with status ${res.status}`)
+}
+
+/** Insert or overwrite verdicts; one row per (packet, entry), newest wins. */
+export async function upsertResults(rows: ReviewResult[]): Promise<void> {
+  if (rows.length === 0) return
+  const res = await rest('review_results?on_conflict=packet_id,en_h', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify(rows.map((r) => ({ ...r, updated_at: new Date().toISOString() }))),
+  })
+  if (!res.ok) throw new Error(`Results upsert failed with status ${res.status}`)
+}
+
+export async function getPacketResults(packetId: string): Promise<ReviewResult[]> {
+  const res = await rest(
+    `review_results?packet_id=eq.${encodeURIComponent(packetId)}&select=packet_id,lang,en_h,verdict,h,l,d,note`,
+  )
+  if (!res.ok) throw new Error(`Results fetch failed with status ${res.status}`)
+  return (await res.json()) as ReviewResult[]
+}
+
+/**
+ * Distinct entries with an ok/fix verdict for the language: the coverage count.
+ * Paged, because Supabase caps one response at 1,000 rows by default and the
+ * glossary has more entries than that.
+ */
+export async function reviewedKeys(lang: string): Promise<Set<string>> {
+  const out = new Set<string>()
+  const PAGE = 1000
+  for (let from = 0; ; from += PAGE) {
+    const res = await rest(
+      `review_results?lang=eq.${encodeURIComponent(lang)}&verdict=in.(ok,fix)&select=en_h&order=id.asc`,
+      { headers: { Range: `${from}-${from + PAGE - 1}` } },
+    )
+    if (!res.ok) throw new Error(`Coverage fetch failed with status ${res.status}`)
+    const rows = (await res.json()) as { en_h: string }[]
+    rows.forEach((r) => out.add(r.en_h))
+    if (rows.length < PAGE) return out
+  }
+}

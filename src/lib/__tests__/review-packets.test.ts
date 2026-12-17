@@ -25,13 +25,28 @@ describe('planNextPacket', () => {
     expect(minutesFor(e('x', 3))).toBe(WEIGHTS.plain)
   })
 
-  it('fills the time budget in review order and stops at the first entry that would pass it', () => {
-    const pool = [e('h1', 3, 1), e('h2', 3, 1), e('p1', 3), e('p2', 3), e('p3', 2)]
-    const plan = planNextPacket(pool, new Set(), 5)!
-    // 2 + 2 + 0.5 = 4.5, + 0.5 = 5 (fits), + 0.5 = 5.5 (stop)
-    expect(plan.en_hs).toEqual(['h1', 'h2', 'p1', 'p2'])
+  it('mixes: up to N highlighted, then plain fills the budget', () => {
+    const pool = [e('h1', 3, 1), e('h2', 3, 1), e('h3', 3, 1), e('p1', 3), e('p2', 3), e('p3', 2)]
+    // budget 6, 2 highlighted: 2 + 2 = 4, then plain 0.5 x 3 = 5.5, nothing else fits
+    const plan = planNextPacket(pool, new Set(), 6, 2)!
+    expect(plan.en_hs).toEqual(['h1', 'h2', 'p1', 'p2', 'p3'])
     expect(plan.hl_count).toBe(2)
-    expect(plan.est_minutes).toBe(5)
+    expect(plan.est_minutes).toBe(5.5)
+  })
+
+  it('fills with highlighted entries once the plain ones run out', () => {
+    const pool = [e('h1', 3, 1), e('h2', 3, 1), e('h3', 3, 1), e('p1', 3)]
+    const plan = planNextPacket(pool, new Set(), 6.5, 1)!
+    expect(plan.en_hs).toEqual(['h1', 'h2', 'h3', 'p1'])
+  })
+
+  it('default packet is about 8 highlighted + 25 plain', () => {
+    const pool: PoolEntry[] = []
+    for (let i = 0; i < 50; i++) pool.push(e(`h${String(i).padStart(2, '0')}`, 3, 1))
+    for (let i = 0; i < 100; i++) pool.push(e(`p${String(i).padStart(3, '0')}`, 3))
+    const plan = planNextPacket(pool, new Set())!
+    expect(plan.hl_count).toBe(8)
+    expect(plan.en_hs.length - plan.hl_count).toBe(28) // 16 + 28 x 0.5 = 30
   })
 
   it('skips entries already handed out in an earlier packet', () => {

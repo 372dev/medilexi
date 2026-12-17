@@ -9,12 +9,19 @@
  *   measurement).
  * - Order: level 3, then 2, then 1. Within a level, the entries with the most
  *   highlight reasons come first.
+ * - Mixed packets (Sage, 2026-12-17): each packet takes about 8 highlighted
+ *   entries and fills the rest of the budget with plain ones (about 25), each
+ *   taken in the order above. Strict order alone would make the first ten or
+ *   so Korean packets all-highlighted, and the weights couldn't both be
+ *   calibrated from the first packets.
  */
 
 /** Minutes per entry. Change these after calibration, and update REVIEW_STAGE.md. */
 export const WEIGHTS = { highlighted: 2, plain: 0.5 }
 /** Target length of one packet, in minutes. */
 export const PACKET_MINUTES = 30
+/** Highlighted entries per packet before the rest is filled with plain ones. */
+export const HL_PER_PACKET = 8
 
 /**
  * Why an entry is highlighted. Language-neutral keys, rendered by the UI copy.
@@ -52,31 +59,47 @@ export type PacketPlan = {
 }
 
 /**
- * The next packet: walk the ordered pool, skip anything already handed out, and
- * take entries in order until the next one would pass the time budget. Always
- * takes at least one entry, so an oversized entry can't stall the queue.
- * Returns null when every entry has been handed out.
+ * The next packet. Skips anything already handed out, takes up to
+ * HL_PER_PACKET highlighted entries in review order, then fills the remaining
+ * budget with plain entries in review order. If either kind runs out, the
+ * other one fills the gap. Stops at the first entry that would pass the
+ * budget; always takes at least one entry, so an oversized entry can't stall
+ * the queue. The packet is shown in review order. Null once everything has
+ * been handed out.
  */
 export function planNextPacket(
   pool: PoolEntry[],
   alreadyAssigned: Set<string>,
   budget: number = PACKET_MINUTES,
+  hlTarget: number = HL_PER_PACKET,
 ): PacketPlan | null {
-  const out: PoolEntry[] = []
+  const ordered = orderPool(pool).filter((e) => !alreadyAssigned.has(e.k))
+  if (ordered.length === 0) return null
+  const hl = ordered.filter((e) => e.reasons.length > 0)
+  const plain = ordered.filter((e) => e.reasons.length === 0)
+
+  const picked: PoolEntry[] = []
   let total = 0
-  const ordered = orderPool(pool)
-  for (let i = 0; i < ordered.length; i++) {
-    const e = ordered[i]
-    if (alreadyAssigned.has(e.k)) continue
-    const m = minutesFor(e)
-    if (out.length > 0 && total + m > budget) break
-    out.push(e)
-    total += m
+  // Take from a queue in order until the next entry would pass `limit`.
+  const take = (q: PoolEntry[], limit: number, maxCount: number) => {
+    let n = 0
+    while (q.length > 0 && n < maxCount) {
+      const m = minutesFor(q[0])
+      if (picked.length > 0 && total + m > limit) break
+      picked.push(q.shift()!)
+      total += m
+      n++
+    }
   }
-  if (out.length === 0) return null
+  take(hl, budget, hlTarget)
+  take(plain, budget, Infinity)
+  take(hl, budget, Infinity)
+
+  const inPacket = new Set(picked.map((e) => e.k))
+  const shown = ordered.filter((e) => inPacket.has(e.k))
   return {
-    en_hs: out.map((e) => e.k),
-    hl_count: out.filter((e) => e.reasons.length > 0).length,
+    en_hs: shown.map((e) => e.k),
+    hl_count: shown.filter((e) => e.reasons.length > 0).length,
     est_minutes: total,
   }
 }

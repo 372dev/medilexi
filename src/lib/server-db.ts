@@ -116,24 +116,41 @@ export async function getReviewItems(lang: string, batch?: string): Promise<Revi
 }
 
 /**
- * Trivial read that touches the database, used as a keepalive so the Supabase
- * free tier does not pause after ~7 days idle. Selects at most one row's id and
- * discards it -- NO row content is returned to the caller. The GET on
- * /api/submissions cannot serve this purpose: it only reads env vars.
+ * Tables the keepalive reads. Each read selects at most one row's id and
+ * discards it, so NO row content leaves this module.
  */
-export async function pingDb(): Promise<void> {
+export const KEEPALIVE_TABLES = ['submissions', 'review_items', 'review_packets', 'review_results'] as const
+
+/**
+ * Keepalive so the Supabase free tier is less likely to pause after ~7 days of
+ * low activity. Supabase gives no exact threshold, only that "a few requests a
+ * day" is usually enough, so this makes one small read per table (several
+ * requests per ping) and the schedule in vercel.json runs it many times a day.
+ *
+ * Resolves with the number of tables that answered. Throws only if none did,
+ * so a table that is missing on one deployment doesn't fail the whole ping.
+ * The GET on /api/submissions cannot serve this purpose: it only reads env vars.
+ */
+export async function pingDb(): Promise<number> {
   const { url, key, ready } = config()
   if (!ready) throw new DbNotConfiguredError()
 
-  const res = await fetch(`${url}/rest/v1/submissions?select=id&limit=1`, {
-    headers: { apikey: key!, Authorization: `Bearer ${key!}` },
-    cache: 'no-store',
-  })
-
-  if (!res.ok) {
-    // Status only, same reasoning as insertSubmission.
-    throw new Error(`Ping failed with status ${res.status}`)
+  const results = await Promise.allSettled(
+    KEEPALIVE_TABLES.map(async (table) => {
+      const res = await fetch(`${url}/rest/v1/${table}?select=id&limit=1`, {
+        headers: { apikey: key!, Authorization: `Bearer ${key!}` },
+        cache: 'no-store',
+      })
+      if (!res.ok) throw new Error(`${table}: ${res.status}`)
+    }),
+  )
+  const reached = results.filter((r) => r.status === 'fulfilled').length
+  if (reached === 0) {
+    // Status codes only, same reasoning as insertSubmission.
+    const codes = results.map((r) => (r.status === 'rejected' ? String(r.reason?.message) : 'ok'))
+    throw new Error(`Ping failed on every table (${codes.join(', ')})`)
   }
+  return reached
 }
 
 // ---------------------------------------------------------------------------

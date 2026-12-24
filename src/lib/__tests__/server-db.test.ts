@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { normalizeUrl, pingDb, insertSubmission, DbNotConfiguredError } from '../server-db'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { normalizeUrl, pingDb, insertSubmission, DbNotConfiguredError, KEEPALIVE_TABLES } from '../server-db'
 
 describe('normalizeUrl', () => {
   it('leaves a clean project URL alone', () => {
@@ -52,5 +52,43 @@ describe('db access without configuration', () => {
     await expect(
       insertSubmission({ kind: 'feedback', payload: { t: 1 } }),
     ).rejects.toBeInstanceOf(DbNotConfiguredError)
+  })
+})
+
+describe('pingDb with configuration', () => {
+  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env
+  afterEach(() => {
+    process.env.SUPABASE_URL = SUPABASE_URL
+    process.env.SUPABASE_SERVICE_ROLE_KEY = SUPABASE_SERVICE_ROLE_KEY
+    vi.unstubAllGlobals()
+  })
+
+  function stubFetch(failing: string[]) {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (u: string) => {
+      calls.push(u)
+      const table = new URL(u).pathname.split('/').pop()!
+      return new Response('[]', { status: failing.includes(table) ? 404 : 200 })
+    })
+    process.env.SUPABASE_URL = 'https://abc.supabase.co'
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'k'
+    return calls
+  }
+
+  it('reads one id from every keepalive table', async () => {
+    const calls = stubFetch([])
+    await expect(pingDb()).resolves.toBe(KEEPALIVE_TABLES.length)
+    expect(calls).toHaveLength(KEEPALIVE_TABLES.length)
+    for (const u of calls) expect(u).toMatch(/\?select=id&limit=1$/)
+  })
+
+  it('still succeeds when some tables are missing', async () => {
+    stubFetch(['review_packets', 'review_results'])
+    await expect(pingDb()).resolves.toBe(2)
+  })
+
+  it('fails when no table answers', async () => {
+    stubFetch([...KEEPALIVE_TABLES])
+    await expect(pingDb()).rejects.toThrow(/every table/)
   })
 })

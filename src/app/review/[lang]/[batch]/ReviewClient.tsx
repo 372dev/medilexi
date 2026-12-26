@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReviewEntry } from '@/lib/review-batches'
 import type { ReviewLang } from '@/lib/review-langs'
 import { LANG_META } from '@/lib/review-langs'
-import { RV_COPY } from '@/lib/review-copy'
+import { RV_COPY, humanizeConcern } from '@/lib/review-copy'
 
 type Verdict = 'ok' | 'fix' | null
 // Generic target edit: h = head, l = lay, d = definition, n = note.
@@ -297,6 +297,16 @@ export default function ReviewClient({
           const s = state[e.k]
           const d = valueOf(e, 'd')
           const over = d.length > MAX_D
+          // What the reviewer should check, in their language. In a weekly
+          // packet the highlight reasons become instructions here; the reasons
+          // themselves (flags) are not shown.
+          const checks: string[] = []
+          if (e.cn) checks.push(humanizeConcern(lang, e.cn))
+          if (packet) {
+            e.fg.forEach((f) => {
+              if (f !== 'cn' && c.checks[f]) checks.push(c.checks[f])
+            })
+          }
           return (
             <article
               key={e.k}
@@ -310,7 +320,7 @@ export default function ReviewClient({
                 <CopyButton text={e.k} label={c.copy} done={c.copied} />
                 <span className="ml-auto flex flex-wrap gap-1.5">
                   <span className={`b-lvl b-lvl--${e.lv}`}>{c.levels[e.lv]}</span>
-                  {e.fg.map((f) => (
+                  {!packet && e.fg.map((f) => (
                     <span key={f} className="rv-flag" title={c.flagHelp[f]}>
                       {f}
                     </span>
@@ -318,40 +328,44 @@ export default function ReviewClient({
                 </span>
               </div>
 
-              {packet && e.fg.some((f) => f !== 'cn') && (
-                <ul className="rv-why mx-4 mt-2">
-                  {e.fg
-                    .filter((f) => f !== 'cn')
-                    .map((f) => (
-                      <li key={f}>{c.flagHelp[f]}</li>
+              {checks.length > 0 && (
+                <div className="rv-check mx-4 mt-3">
+                  <span className="rv-check__t">{c.check}</span>
+                  <div className="flex flex-col gap-1">
+                    {checks.map((t, j) => (
+                      <p key={j}>{t}</p>
                     ))}
-                </ul>
-              )}
-
-              {e.cn && (
-                <div
-                  className="mx-4 mt-2 rounded-lg border-l-[3px] border-[var(--b-amber)] bg-[var(--b-raised)] px-3 py-2 text-[0.9rem] leading-relaxed"
-                  style={{ color: 'var(--b-text)' }}
-                >
-                  <span className="font-semibold text-[var(--b-amber)]">{c.check} </span>
-                  {e.cn}
+                  </div>
                 </div>
               )}
 
+              {/* Source and target side by side, field rows aligned, with a
+                  two-way arrow between them: compare left with right. On a
+                  narrow screen the columns stack and the arrow turns. */}
               <div className="rv-pair">
-                <div className="rv-src">
-                  <span className="rv-slab">{c.sourceLabel}</span>
+                <div className="rv-head rv-cs rv-r1">{c.sourceLabel}</div>
+                <div className="rv-cell rv-cs rv-r2">
                   <Field label={c.fClinical}>
                     <span style={{ fontFamily: 'var(--b-display)', fontSize: '1.05rem' }}>{e.k}</span>
                   </Field>
+                </div>
+                <div className="rv-cell rv-cs rv-r3">
                   <Field label={c.fLay}>
                     {e.el ? e.el : <i style={{ color: 'var(--b-dim)' }}>{c.fLayNone}</i>}
                   </Field>
+                </div>
+                <div className="rv-cell rv-cell--end rv-cs rv-r4">
                   <Field label={c.fDef}>{e.ed}</Field>
                 </div>
 
-                <div className="rv-tgt">
-                  <span className="rv-slab">{c.targetLabel}</span>
+                <div className="rv-arrow" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+                  </svg>
+                </div>
+
+                <div className="rv-head rv-head--tgt rv-ct rv-r1">{c.targetLabel}</div>
+                <div className="rv-cell rv-cell--tgt rv-ct rv-r2">
                   <Field label={c.fClinicalTgt}>
                     <input
                       className="rv-inp b-focus"
@@ -360,6 +374,8 @@ export default function ReviewClient({
                       onChange={(ev) => edit(e.k, { h: ev.target.value, v: 'fix' })}
                     />
                   </Field>
+                </div>
+                <div className="rv-cell rv-cell--tgt rv-ct rv-r3">
                   <Field label={c.fLayTgt}>
                     <input
                       className="rv-inp b-focus"
@@ -367,6 +383,8 @@ export default function ReviewClient({
                       onChange={(ev) => edit(e.k, { l: ev.target.value, v: 'fix' })}
                     />
                   </Field>
+                </div>
+                <div className="rv-cell rv-cell--tgt rv-cell--end rv-ct rv-r4">
                   <Field
                     label={c.fDef}
                     aside={<span className={`rv-cnt${over ? ' rv-cnt--over' : ''}`}>{d.length} / {MAX_D}</span>}
@@ -500,16 +518,26 @@ function CopyButton({ text, label, done }: { text: string; label: string; done: 
     setOk(true)
     window.setTimeout(() => setOk(false), 1500)
   }
+  // Icon only; the label shows as a tooltip on hover or keyboard focus, and
+  // switches to the confirmation for 1.5 s after a click.
   return (
     <button
       type="button"
       className={`rv-copy b-focus${ok ? ' rv-copy--ok' : ''}`}
       onClick={copy}
-      aria-label={`${label}: ${text}`}
-      title={label}
+      aria-label={`${ok ? done : label}: ${text}`}
+      data-tip={ok ? done : label}
     >
-      <span aria-hidden="true">{ok ? '✓' : '⧉'}</span>
-      <span aria-live="polite">{ok ? done : label}</span>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {ok ? (
+          <path d="M5 12l5 5 9-10" />
+        ) : (
+          <>
+            <rect x="9" y="9" width="11" height="11" rx="2" />
+            <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+          </>
+        )}
+      </svg>
     </button>
   )
 }

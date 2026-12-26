@@ -502,20 +502,49 @@ body.day .b-part--s { color: #991B1B; }
 }
 
 /* Source beside target. One column on narrow screens, English first. */
-.rv-pair { display: grid; grid-template-columns: 1fr 1fr; }
-.rv-src { padding: 0.85rem 1rem 1rem; background: var(--b-bg); border-right: 1px solid var(--b-border); }
-.rv-tgt { padding: 0.85rem 1rem 1rem; }
+/* Source | arrow | target. Field rows line up across the two columns so each
+   English field sits next to the field it becomes. */
+.rv-pair {
+  display: grid; grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr);
+  padding: 0.9rem 1rem 1rem;
+}
+.rv-cs { grid-column: 1; }
+.rv-ct { grid-column: 3; }
+.rv-r1 { grid-row: 1; } .rv-r2 { grid-row: 2; } .rv-r3 { grid-row: 3; } .rv-r4 { grid-row: 4; }
+.rv-head {
+  padding: 0.6rem 1rem 0.2rem; border: 1px solid var(--b-border); border-bottom: 0;
+  border-radius: 12px 12px 0 0; background: var(--b-bg);
+  font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em; color: var(--b-dim);
+}
+.rv-cell {
+  padding: 0.5rem 1rem; border-left: 1px solid var(--b-border); border-right: 1px solid var(--b-border);
+  background: var(--b-bg);
+}
+.rv-cell--end { padding-bottom: 0.9rem; border-bottom: 1px solid var(--b-border); border-radius: 0 0 12px 12px; }
+.rv-head--tgt, .rv-cell--tgt {
+  background: color-mix(in srgb, var(--b-primary) 6%, var(--b-raised));
+  border-color: color-mix(in srgb, var(--b-primary) 35%, var(--b-border));
+}
+.rv-head--tgt { color: var(--b-primary); }
+.rv-arrow {
+  grid-column: 2; grid-row: 1 / span 4; align-self: center; justify-self: center;
+  display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 999px;
+  border: 1px solid var(--b-border); background: var(--b-raised); color: var(--b-primary);
+}
 @media (max-width: 780px) {
-  .rv-pair { grid-template-columns: 1fr; }
-  .rv-src { border-right: 0; border-bottom: 1px solid var(--b-border); }
+  .rv-pair { grid-template-columns: minmax(0, 1fr); }
+  .rv-cs, .rv-ct, .rv-r1, .rv-r2, .rv-r3, .rv-r4, .rv-arrow { grid-column: auto; grid-row: auto; }
+  .rv-arrow { margin: 0.6rem 0; transform: rotate(90deg); }
 }
 
-.rv-slab {
-  display: block; margin-bottom: 0.6rem;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase;
-  font-weight: 700; color: var(--b-dim);
+/* What to check, in the reviewer's language */
+.rv-check {
+  display: flex; gap: 0.5rem; align-items: baseline; padding: 0.55rem 0.8rem; border-radius: 10px;
+  border-left: 3px solid var(--b-amber); background: color-mix(in srgb, var(--b-amber) 10%, transparent);
+  font-size: 0.9rem; line-height: 1.55; color: var(--b-text);
 }
+.rv-check__t { flex: none; font-weight: 700; color: var(--b-amber); }
+
 .rv-flab {
   display: flex; justify-content: space-between; align-items: baseline;
   font-size: 0.72rem; color: var(--b-dim); margin-bottom: 0.25rem;
@@ -551,23 +580,23 @@ body.day .rv-cnt--over { color: #991B1B; }
 .rv-legend { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.8rem; align-items: baseline; font-size: 0.86rem; }
 @media (max-width: 560px) { .rv-legend { grid-template-columns: 1fr; gap: 0.15rem; } }
 
-/* Weekly packets: a highlighted (doubtful) entry gets a thick amber left edge
-   and its reasons spelled out, so attention goes where it is needed. */
+/* Weekly packets: a highlighted (doubtful) entry gets a thick amber left edge,
+   so attention goes where it is needed. */
 .rv-hl { border-left: 4px solid var(--b-amber); }
 .rv-copy {
-  display: inline-flex; align-items: center; gap: 0.3rem;
-  font-size: 0.74rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 999px;
-  border: 1px solid var(--b-border); background: transparent; color: var(--b-dim); cursor: pointer;
-  transition: border-color .15s, color .15s;
+  position: relative; display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem;
+  border-radius: 8px; border: 1px solid var(--b-border); background: transparent;
+  color: var(--b-dim); cursor: pointer; transition: border-color .15s, color .15s;
 }
 .rv-copy:hover { border-color: var(--b-primary); color: var(--b-text); }
 .rv-copy--ok { border-color: var(--b-primary); color: var(--b-primary); }
-@media (prefers-reduced-motion: reduce) { .rv-copy { transition: none; } }
-.rv-why {
-  list-style: disc; padding: 0.45rem 0.75rem 0.45rem 1.6rem; border-radius: 8px;
-  font-size: 0.86rem; line-height: 1.5; color: var(--b-text);
-  background: color-mix(in srgb, var(--b-amber) 10%, transparent);
+.rv-copy::after {
+  content: attr(data-tip); position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+  white-space: nowrap; padding: 0.2rem 0.5rem; border-radius: 6px; font-size: 0.72rem; font-weight: 600;
+  background: var(--b-text); color: var(--b-bg); pointer-events: none; opacity: 0; transition: opacity .12s;
 }
+.rv-copy:hover::after, .rv-copy:focus-visible::after, .rv-copy--ok::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .rv-copy, .rv-copy::after { transition: none; } }
 .rv-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .rv-table th, .rv-table td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--b-border); }
 .rv-table th { color: var(--b-dim); font-weight: 600; font-size: 0.78rem; }

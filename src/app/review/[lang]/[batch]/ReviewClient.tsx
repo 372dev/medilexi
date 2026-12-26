@@ -307,6 +307,7 @@ export default function ReviewClient({
                 <span className="text-xl" style={{ fontFamily: 'var(--b-display)', fontWeight: 600 }}>
                   {e.k}
                 </span>
+                <CopyButton text={e.k} label={c.copy} done={c.copied} />
                 <span className="ml-auto flex flex-wrap gap-1.5">
                   <span className={`b-lvl b-lvl--${e.lv}`}>{c.levels[e.lv]}</span>
                   {e.fg.map((f) => (
@@ -472,5 +473,43 @@ function Field({
       </span>
       <div className="text-[0.94rem] leading-relaxed">{children}</div>
     </div>
+  )
+}
+
+/**
+ * Copies the English term so the reviewer can paste it into a reference
+ * search in one click. Falls back to a hidden textarea where the async
+ * Clipboard API is missing (non-HTTPS, older browsers).
+ */
+function CopyButton({ text, label, done }: { text: string; label: string; done: string }) {
+  const [ok, setOk] = useState(false)
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.setAttribute('readonly', '')
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    setOk(true)
+    window.setTimeout(() => setOk(false), 1500)
+  }
+  return (
+    <button
+      type="button"
+      className={`rv-copy b-focus${ok ? ' rv-copy--ok' : ''}`}
+      onClick={copy}
+      aria-label={`${label}: ${text}`}
+      title={label}
+    >
+      <span aria-hidden="true">{ok ? '✓' : '⧉'}</span>
+      <span aria-live="polite">{ok ? done : label}</span>
+    </button>
   )
 }

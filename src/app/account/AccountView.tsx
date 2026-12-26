@@ -6,7 +6,7 @@ import { useT } from '@/lib/i18n'
 type Props = {
   available: boolean
   user: { email: string; name: string } | null
-  reviews: { lang: string; label: string }[] // languages this account may review
+  reviews: { lang: string; label: string; done: number | null }[] // languages this account may review
   failed: boolean
 }
 
@@ -76,18 +76,25 @@ export default function AccountView({ available, user, reviews, failed }: Props)
           <h2 className="m-0 text-xl" style={{ fontFamily: 'var(--b-display)', fontWeight: 600 }}>
             {t('acct.reviewTitle')}
           </h2>
-          <p className="mt-2 text-[0.9rem] text-[var(--b-dim)]">{t('acct.reviewIntro')}</p>
-          <div className="mt-4 flex flex-wrap gap-3">
+          <p className="mt-2 text-[0.95rem]">{t('acct.reviewThanks')}</p>
+          <p className="mt-1 text-[0.9rem] text-[var(--b-dim)]">{t('acct.reviewIntro')}</p>
+          <div className="mt-4 flex flex-col gap-3">
             {reviews.map((r) => (
-              <Link
-                key={r.lang}
-                href={`/review/${r.lang}/weekly`}
-                prefetch={false}
-                className="b-btn b-focus px-5 py-2.5"
-                style={{ textDecoration: 'none' }}
-              >
-                {t('acct.reviewOpen')} · {r.label}
-              </Link>
+              <div key={r.lang} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <Link
+                  href={`/review/${r.lang}/weekly`}
+                  prefetch={false}
+                  className="b-btn b-focus px-5 py-2.5"
+                  style={{ textDecoration: 'none' }}
+                >
+                  {t('acct.reviewOpen')} · {r.label}
+                </Link>
+                {r.done !== null && (
+                  <span className="text-[0.9rem] text-[var(--b-dim)]">
+                    {t('acct.reviewDone')} <strong className="text-[var(--b-text)]">{r.done}{t('acct.reviewUnit')}</strong>
+                  </span>
+                )}
+              </div>
             ))}
           </div>
         </section>

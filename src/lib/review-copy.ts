@@ -45,6 +45,7 @@ export type RvCopy = {
   sendFailed: string
   levels: Record<number, string>
   flagHelp: Record<string, string>
+  checks: Record<string, string> // what to check, per highlight reason (weekly packets)
   w: WeeklyCopy          // the weekly packet page (/review/<lang>/weekly)
 }
 
@@ -116,6 +117,13 @@ const EN: RvCopy = {
   sendFailed: 'Sending failed. Copy the text below and email it to us.',
   levels: { 3: 'Essential', 2: 'Important', 1: 'Good to know' },
   flagHelp: FLAG_HELP_EN,
+  checks: {
+    lay: 'Everyday term: check that patients really say it.',
+    num: 'Number in the definition: remove it if it is a threshold that varies by country; keep it if it is a fixed fact.',
+    long: 'Definition: shorten it to the character limit.',
+    sent: 'Definition: make it a single sentence.',
+    same: 'Clinical term: identical to the English. Check that this is really the form in use.',
+  },
   w: {
     title: 'Weekly review',
     intro: 'One packet is about 30 minutes of work. The entries we have doubts about are highlighted with the reason; the rest only need a quick check. If you want to do more in a week, ask for another packet.',
@@ -183,6 +191,13 @@ const FR: RvCopy = {
     same: "Le terme français est identique à l'anglais. C'est souvent correct (Palpitation, Migraine) ; vérifiez seulement qu'il ne s'agit pas d'un oubli de traduction.",
     lay: "Les fiches avec un terme courant sont toujours signalées. Vérifiez qu'un patient emploie réellement ce mot.",
     cn: 'Nous avons laissé une question précise sur cette fiche.',
+  },
+  checks: {
+    lay: "Terme courant : vérifiez qu'un patient emploie réellement ce mot.",
+    num: "Nombre dans la définition : supprimez-le s'il s'agit d'un seuil qui varie selon les pays ; gardez-le s'il s'agit d'un fait invariable.",
+    long: 'Définition : ramenez-la à 260 caractères maximum.',
+    sent: 'Définition : réunissez-la en une seule phrase.',
+    same: "Terme clinique : identique à l'anglais. Vérifiez que c'est bien la forme française en usage.",
   },
   w: {
     title: 'Révision hebdomadaire',
@@ -253,6 +268,13 @@ const KO: RvCopy = {
     lay: '일상어가 있는 항목은 항상 강조합니다. 환자가 실제로 이 말을 쓰는지 확인해 주세요.',
     cn: '이 항목에 남겨 둔 확인 요청이 있습니다.',
   },
+  checks: {
+    lay: '일상어: 환자가 실제로 쓰는 말인지 확인해 주세요.',
+    num: '정의의 숫자: 나라마다 다른 기준값이면 빼고, 변하지 않는 사실이면 그대로 둡니다.',
+    long: '정의: 160자 이내로 줄여 주세요.',
+    sent: '정의: 한 문장으로 합쳐 주세요.',
+    same: '임상 용어: 영어와 철자가 같습니다. 그대로 쓰는 것이 맞는지 확인해 주세요.',
+  },
   w: {
     title: '주간 검수',
     intro: '한 묶음은 약 30분 분량입니다. 의심되는 항목은 이유와 함께 강조되어 있고, 나머지는 빠르게 확인만 하면 됩니다. 한 주에 더 하고 싶으면 다음 묶음을 받을 수 있습니다.',
@@ -275,3 +297,33 @@ const KO: RvCopy = {
 }
 
 export const RV_COPY: Record<ReviewLang, RvCopy> = { fr: FR, ko: KO, es: EN, ja: EN }
+
+/**
+ * Our written concerns (review_items.concern) are internal notes and can name
+ * data fields by key ("d_ko is two sentences"). Reviewers shouldn't have to
+ * know the keys, so swap them for the field names the page shows. This only
+ * fixes the keys: a concern written in English still needs translating in the
+ * data itself.
+ */
+const FIELD_WORDS: Record<ReviewLang, [RegExp, string][]> = {
+  ko: [
+    [/\bd_ko\b/g, '정의'],
+    [/\bko_h\b/g, '임상 용어'],
+    [/\bko_l\b/g, '일상어'],
+    [/\ben_h\b/g, '영어 용어'],
+    [/\ben_l\b/g, '영어 일상어'],
+  ],
+  fr: [
+    [/\bd_fr\b/g, 'définition'],
+    [/\bfr_h\b/g, 'terme clinique'],
+    [/\bfr_l\b/g, 'terme courant'],
+    [/\ben_h\b/g, 'terme anglais'],
+    [/\ben_l\b/g, 'terme courant anglais'],
+  ],
+  es: [],
+  ja: [],
+}
+
+export function humanizeConcern(lang: ReviewLang, text: string): string {
+  return FIELD_WORDS[lang].reduce((t, [re, word]) => t.replace(re, word), text)
+}

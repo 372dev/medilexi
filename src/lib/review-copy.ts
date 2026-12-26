@@ -28,6 +28,8 @@ export type RvCopy = {
   filters: { all: string; todo: string; flag: string; fix: string }
   searchPlaceholder: string
   check: string          // label before each entry's flagged concern
+  copy: string           // copy-the-English-term button
+  copied: string         // its confirmation, shown for 1.5 s
   correct: string
   toFix: string
   notePlaceholder: string
@@ -96,6 +98,8 @@ const EN: RvCopy = {
   fLayNone: 'none',
   filters: { all: 'All', todo: 'To do', flag: 'Flagged', fix: 'To fix' },
   check: 'To check:',
+  copy: 'Copy',
+  copied: 'Copied',
   searchPlaceholder: 'Search a term…',
   correct: '✓ OK',
   toFix: '✎ To fix',
@@ -155,6 +159,8 @@ const FR: RvCopy = {
   fLayNone: 'aucun',
   filters: { all: 'Toutes', todo: 'À faire', flag: 'Signalées', fix: 'À corriger' },
   check: 'À vérifier :',
+  copy: 'Copier',
+  copied: 'Copié',
   searchPlaceholder: 'Rechercher un terme…',
   correct: '✓ Correct',
   toFix: '✎ À corriger',
@@ -222,6 +228,8 @@ const KO: RvCopy = {
   fLayNone: '없음',
   filters: { all: '전체', todo: '할 일', flag: '표시됨', fix: '수정 필요' },
   check: '확인 사항:',
+  copy: '복사',
+  copied: '복사됨',
   searchPlaceholder: '용어 검색…',
   correct: '✓ 정상',
   toFix: '✎ 수정 필요',

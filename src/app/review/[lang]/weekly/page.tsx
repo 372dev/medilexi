@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import type { ReviewEntry } from '@/lib/review-batches'
-import { reviewKeyMatches } from '@/lib/review-auth'
+import { canReview } from '@/lib/review-access'
 import { LANG_META } from '@/lib/review-langs'
 import { RV_COPY } from '@/lib/review-copy'
 import { buildPool, entryFor, isLiveLang } from '@/lib/review-pool'
@@ -22,7 +22,7 @@ import WeeklyHome from './WeeklyHome'
  * past packets (estimated vs measured minutes) and a button for the next one.
  *
  * A static segment, so it wins over /review/<lang>/[batch] for "weekly".
- * Same gate as the batch route: wrong key, or a language with no shipped data
+ * Same gate as the batch route (key or reviewer account): no access, or a language with no shipped data
  * file, is a plain 404.
  */
 export const dynamic = 'force-dynamic'
@@ -41,7 +41,7 @@ export default async function WeeklyPage({
 }) {
   const { lang } = params
   const supplied = typeof searchParams.k === 'string' ? searchParams.k : undefined
-  if (!isLiveLang(lang) || !reviewKeyMatches(lang, supplied)) notFound()
+  if (!isLiveLang(lang) || !(await canReview(lang, supplied))) notFound()
 
   const c = RV_COPY[lang]
   if (!isDbConfigured()) {

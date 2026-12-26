@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { insertSubmission, isDbConfigured, DbNotConfiguredError, type SubmissionKind } from '@/lib/server-db'
-import { reviewKeyMatches } from '@/lib/review-auth'
+import { canReview } from '@/lib/review-access'
 import { isReviewLang } from '@/lib/review-langs'
 import { submissionLimiter, clientIp } from '@/lib/rate-limit'
 
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'bad_kind' }, { status: 400 })
   }
 
-  // Reviews are internal tooling, so they carry a per-language shared key.
+  // Reviews are internal tooling, so they need a reviewer account or the per-language key.
   // Feedback stays open because it is a public form. The key travels in a
   // header, not the query string, so it stays out of server/proxy access logs.
   // 'fr_review' is the legacy French kind; treat its lang as fr.
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     if (!isReviewLang(lang)) {
       return NextResponse.json({ error: 'bad_lang' }, { status: 400 })
     }
-    if (!reviewKeyMatches(lang, req.headers.get('x-review-key'))) {
+    if (!(await canReview(lang, req.headers.get('x-review-key')))) {
       return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
     }
   } else {

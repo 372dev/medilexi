@@ -2,6 +2,7 @@ import { headers } from 'next/headers'
 import type { Metadata } from 'next'
 import ClientShell from './ClientShell'
 import { LocaleProvider } from '@/lib/i18n'
+import { isAuthConfigured } from '@/lib/supabase-auth'
 import { PAGE_TITLES } from '@/lib/page-titles'
 import './globals.css'
 
@@ -282,7 +283,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           />
         )}
         <LocaleProvider>
-          <ClientShell>{children}</ClientShell>
+          <ClientShell accounts={isAuthConfigured()}>{children}</ClientShell>
         </LocaleProvider>
       </body>
     </html>

@@ -11,7 +11,7 @@ import { useT } from '@/lib/i18n'
 /* App shell: the shared top nav (SiteHeader), footer, and cookie notice. On the
    landing the nav is revealed on scroll; on every other route it is sticky. */
 
-export default function ClientShell({ children }: { children: React.ReactNode }) {
+export default function ClientShell({ children, accounts }: { children: React.ReactNode; accounts: boolean }) {
   const t = useT()
   const [isDay, setIsDay] = useState(true)
   const [cookieDismissed, setCookieDismissed] = useState(true)
@@ -97,7 +97,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
         /* Landing: page.tsx owns the layout. The nav reveals on scroll; the
            floating toggle covers the top of the page where the nav is hidden. */
         <div className="relative">
-          <SiteHeader toggle={toggleBtn} variant="reveal" shown={revealed} />
+          <SiteHeader toggle={toggleBtn} variant="reveal" shown={revealed} accounts={accounts} />
           <div
             className={`fixed right-4 top-4 z-50 transition-opacity duration-300 ${revealed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
             aria-hidden={revealed}
@@ -115,7 +115,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
             {t('shell.skip')}
           </a>
 
-          <SiteHeader toggle={toggleBtn} variant="sticky" />
+          <SiteHeader toggle={toggleBtn} variant="sticky" accounts={accounts} />
 
           <div className="site-body">
             <aside className="site-ad" aria-hidden="true">Ad</aside>

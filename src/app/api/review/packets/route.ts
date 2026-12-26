@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { reviewKeyMatches } from '@/lib/review-auth'
+import { canReview } from '@/lib/review-access'
 import { buildPool, entryFor, isLiveLang } from '@/lib/review-pool'
 import { planNextPacket } from '@/lib/review-packets'
 import {
@@ -16,8 +16,9 @@ import {
 } from '@/lib/server-db'
 
 /**
- * Weekly review packets (REVIEW_STAGE.md). Key-gated per language exactly like
- * /api/submissions: the key rides in the x-review-key header, never the URL.
+ * Weekly review packets (REVIEW_STAGE.md). Gated per language exactly like
+ * /api/submissions: a reviewer account's session, or the key, which rides in the
+ * x-review-key header, never the URL.
  *
  *   { action: 'new',    lang }                                  -> next packet (or the open one)
  *   { action: 'submit', lang, packetId, payload, elapsedSec }   -> save verdicts
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
 
   const lang = typeof body.lang === 'string' ? body.lang : ''
   if (!isLiveLang(lang)) return NextResponse.json({ error: 'bad_lang' }, { status: 400 })
-  if (!reviewKeyMatches(lang, req.headers.get('x-review-key'))) {
+  if (!(await canReview(lang, req.headers.get('x-review-key')))) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   }
 

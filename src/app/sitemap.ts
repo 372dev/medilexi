@@ -1,12 +1,23 @@
 import { MetadataRoute } from 'next'
 import { slugify } from '@/lib/slug'
+import { termLastmod } from '@/lib/term-lastmod'
+import type { LastmodRecord, TermContent } from '@/lib/term-lastmod'
+import lastmodData from '@/lib/term-lastmod.json'
 import vocabData from '@/data/medical_vocab.json'
+import koData from '@/data/medical_vocab_ko.json'
+import frData from '@/data/medical_vocab_fr.json'
 
 const BASE_URL = 'https://interlexi.com'
 const MED = '/medical' // Medi Lexi lives under this subdirectory
 
-// One timestamp per build, rather than a hand-edited date that goes stale.
-const LAST_MOD = new Date()
+type Content = TermContent['en'] & TermContent['ko'] & TermContent['fr']
+const byName = (data: unknown) => new Map((data as Content[]).map((e) => [e.en_h, e]))
+const KO = byName(koData)
+const FR = byName(frData)
+const LASTMOD = lastmodData as unknown as LastmodRecord
+
+// Only term pages carry a date, and only a real one (see term-lastmod.ts). The
+// build time is not a modification date, and Google ignores dates it can't trust.
 
 // Site entry points. '/' redirects to Medi Lexi, so /medical is the effective
 // home; the Inter Lexi landing at /welcome is low-priority (home-icon only).
@@ -34,23 +45,21 @@ const MED_ROUTES: Array<{ path: string; priority: number }> = [
 ]
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const terms = (vocabData as unknown as Array<{ en_h: string }>).map((e) => ({
+  const terms = (vocabData as unknown as Content[]).map((e) => ({
     url: `${BASE_URL}${MED}/term/${slugify(e.en_h)}`,
-    lastModified: LAST_MOD,
+    lastModified: termLastmod({ en: e, ko: KO.get(e.en_h), fr: FR.get(e.en_h) }, LASTMOD),
     changeFrequency: 'monthly' as const,
     priority: 0.7,
   }))
 
   const roots = ROOT_ROUTES.map((r) => ({
     url: `${BASE_URL}${r.path}`,
-    lastModified: LAST_MOD,
     changeFrequency: 'weekly' as const,
     priority: r.priority,
   }))
 
   const meds = MED_ROUTES.map((r) => ({
     url: `${BASE_URL}${MED}${r.path}`,
-    lastModified: LAST_MOD,
     changeFrequency: 'weekly' as const,
     priority: r.priority,
   }))

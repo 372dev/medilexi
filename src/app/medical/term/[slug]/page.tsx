@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { slugify } from '@/lib/slug'
+import { buildRelatedTerms } from '@/lib/related-terms'
 import { normalizeLvl } from '@/lib/vocab-constants'
 import { Tr, TrField } from '@/lib/i18n'
 import type { MsgKey } from '@/lib/i18n'
@@ -81,12 +82,7 @@ function jsonLd(entry: Vocab, ko?: Ko, fr?: Fr) {
   }
 }
 
-/** Up to 8 other terms sharing this term's primary field — the internal-link graph. */
-function relatedTerms(entry: Vocab): Vocab[] {
-  const primary = entry.f[0]
-  if (!primary) return []
-  return VOCAB.filter((e) => e.en_h !== entry.en_h && e.f[0] === primary).slice(0, 8)
-}
+const relatedTerms = buildRelatedTerms(VOCAB)
 
 function Section({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -109,7 +105,7 @@ export default function TermPage({ params }: { params: { slug: string } }) {
   const ko = KO_BY_KEY.get(entry.en_h)
   const fr = FR_BY_KEY.get(entry.en_h)
   const lvl = normalizeLvl(entry.lvl)
-  const related = relatedTerms(entry)
+  const related = relatedTerms(entry.en_h)
 
   const partEntries = (['p', 'r', 's'] as const).flatMap((k) =>
     (entry.parts?.[k] ?? []).map((wp) => PART_BY_WP.get(wp)).filter((p): p is Part => Boolean(p)),
@@ -200,20 +196,20 @@ export default function TermPage({ params }: { params: { slug: string } }) {
         </Section>
       ) : null}
 
-      {related.length > 0 ? (
-        <Section title={<><Tr k="term.moreInPre" /><TrField f={entry.f[0]} /><Tr k="term.moreInPost" /></>}>
+      {related.map(({ field, terms }) => (
+        <Section key={field} title={<><Tr k="term.moreInPre" /><TrField f={field} /><Tr k="term.moreInPost" /></>}>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.95rem]">
-            {related.map((r, i) => (
+            {terms.map((r, i) => (
               <span key={r.en_h} className="inline-flex items-center gap-x-3">
                 <Link href={`/medical/term/${slugify(r.en_h)}`} className="b-link b-focus">
                   {r.en_h}
                 </Link>
-                {i < related.length - 1 && <span className="select-none text-[var(--b-dim)]" aria-hidden="true">·</span>}
+                {i < terms.length - 1 && <span className="select-none text-[var(--b-dim)]" aria-hidden="true">·</span>}
               </span>
             ))}
           </div>
         </Section>
-      ) : null}
+      ))}
     </main>
   )
 }

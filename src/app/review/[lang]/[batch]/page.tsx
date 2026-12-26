@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { flagsFor, type ReviewEntry } from '@/lib/review-batches'
-import { reviewKeyMatches } from '@/lib/review-auth'
+import { canReview } from '@/lib/review-access'
 import { isReviewLang, LANG_META, type ReviewLang } from '@/lib/review-langs'
 import { getReviewItems, type ReviewItem } from '@/lib/server-db'
 import vocabData from '@/data/medical_vocab.json'
@@ -58,9 +58,9 @@ export default async function ReviewPage({
   const { lang, batch: slug } = params
   const supplied = typeof searchParams.k === 'string' ? searchParams.k : undefined
 
-  // Wrong/missing key or unknown language 404s (an unauthorized visitor learns
+  // No key, no reviewer account, or unknown language 404s (an unauthorized visitor learns
   // nothing about the route).
-  if (!isReviewLang(lang) || !reviewKeyMatches(lang, supplied)) notFound()
+  if (!isReviewLang(lang) || !(await canReview(lang, supplied))) notFound()
 
   // The flagged queue for this language (optionally one batch; 'all' = everything).
   let items: ReviewItem[] = []

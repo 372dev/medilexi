@@ -25,7 +25,7 @@ export default function PrivacyPage() {
           Privacy Policy
         </h1>
         <p style={{ ...PROSE, marginBottom: 0, fontSize: '0.82rem' }}>
-          Last updated: June 2026
+          Last updated: December 2026
         </p>
       </div>
 
@@ -33,9 +33,9 @@ export default function PrivacyPage() {
         <h2 style={H2}>Overview</h2>
         <p style={PROSE}>
           Medi Lexi (<strong style={{ color: 'var(--b-text)' }}>interlexi.com/medical</strong>) is a
-          free educational reference site. We do not require accounts, collect personal information,
-          or sell any data. This policy explains what limited data is collected automatically through
-          the services that run this site.
+          free educational reference site. You can use it without an account, and we do not sell any
+          data. This policy explains what limited data is collected automatically through the services
+          that run this site, and what we keep if you choose to sign in.
         </p>
       </section>
 
@@ -70,6 +70,17 @@ export default function PrivacyPage() {
         </p>
 
         <p style={{ ...PROSE, fontWeight: 600, color: 'var(--b-text)', marginBottom: '0.3rem' }}>
+          Accounts (Optional)
+        </p>
+        <p style={PROSE}>
+          If you sign in with Google, we receive and store your name, email address, Google account
+          identifier, and profile picture link, along with the times you signed in. We use them only to
+          recognize your account and what it has access to. We never see your Google password, and we
+          have no access to your Gmail, contacts, or files. Accounts are stored with Supabase, our
+          database provider.
+        </p>
+
+        <p style={{ ...PROSE, fontWeight: 600, color: 'var(--b-text)', marginBottom: '0.3rem' }}>
           Cookies &amp; Local Storage
         </p>
         <p style={PROSE}>
@@ -81,7 +92,8 @@ export default function PrivacyPage() {
           </li>
         </ul>
         <p style={PROSE}>
-          No tracking cookies are set by Medi Lexi itself. In the future, if advertising is enabled
+          If you sign in, a cookie keeps you signed in until you sign out. No tracking cookies are set by
+          Medi Lexi itself. In the future, if advertising is enabled
           (Google AdSense), third-party cookies may be used to serve relevant ads. Google's advertising
           privacy policy is available at{' '}
           <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer"
@@ -108,8 +120,7 @@ export default function PrivacyPage() {
         <h2 style={H2}>Data We Do Not Collect</h2>
         <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
           {[
-            'Names, email addresses, or contact information',
-            'Account credentials',
+            'Passwords',
             'Payment information',
             'Search queries entered on this site',
             'Precise location data',
@@ -126,6 +137,8 @@ export default function PrivacyPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
           {[
             ['Vercel', 'Hosting and analytics', 'https://vercel.com/legal/privacy-policy'],
+            ['Supabase', 'Database and accounts', 'https://supabase.com/privacy'],
+            ['Google Sign-In', 'Optional sign-in', 'https://policies.google.com/privacy'],
             ['Google Forms', 'Voluntary feedback only', 'https://policies.google.com/privacy'],
             ['Google AdSense', 'Advertising (planned)', 'https://policies.google.com/technologies/ads'],
           ].map(([name, role, url]) => (
@@ -144,7 +157,8 @@ export default function PrivacyPage() {
       <section style={{ marginBottom: '2rem' }}>
         <h2 style={H2}>Your Rights</h2>
         <p style={PROSE}>
-          Since Medi Lexi does not collect personal data, there is generally no data to access,
+          If you have an account, you can ask us to show, correct, or delete the data we hold about
+          it, using the feedback form. Without an account there is generally no personal data to access,
           correct, or delete. You can clear your browser's local storage at any time to remove the
           saved theme preference.
         </p>

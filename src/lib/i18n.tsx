@@ -31,6 +31,7 @@ export const MESSAGES = {
   'nav.about':         { en: 'About',         ko: '소개' },
   'nav.feedback':      { en: 'Send feedback', ko: '신고' },
   'nav.menu':          { en: 'Menu',          ko: '메뉴' },
+  'nav.account':       { en: 'Account',       ko: '계정' },
   'common.soon':       { en: 'soon',          ko: '준비 중' },
   'common.close':      { en: 'Close',         ko: '닫기' },
   'common.ok':         { en: 'OK',            ko: '확인' },
@@ -50,6 +51,23 @@ export const MESSAGES = {
   'shell.copyright':     { en: '© 2026 Medi Lexi · All rights reserved', ko: '© 2026 Medi Lexi · All rights reserved' },
   'shell.cookieText':    { en: 'This site uses cookies for analytics.', ko: '이 사이트는 분석을 위해 쿠키를 사용합니다.' },
   'shell.learnMore':     { en: 'Learn more',             ko: '자세히 보기' },
+
+  // Account page. 'acct.google' is Google's own approved button wording.
+  'acct.title':       { en: 'Account',             ko: '계정' },
+  'acct.signIn':      { en: 'Sign in',             ko: '로그인' },
+  'acct.signOut':     { en: 'Sign out',            ko: '로그아웃' },
+  'acct.google':      { en: 'Sign in with Google', ko: 'Google 계정으로 로그인' },
+  'acct.intro':       { en: 'The glossary, flashcards and quizzes work without an account.',
+                        ko: '사전, 플래시카드, 퀴즈는 계정 없이도 이용할 수 있습니다.' },
+  'acct.privacyNote': { en: 'We receive your name, email address and profile picture link from Google.',
+                        ko: 'Google에서 이름, 이메일 주소, 프로필 사진 링크를 전달받습니다.' },
+  'acct.reviewTitle': { en: 'Review',              ko: '검수' },
+  'acct.reviewIntro': { en: 'One packet is about 30 minutes of work. You can stop and come back to it.',
+                        ko: '한 묶음은 약 30분 분량입니다. 중간에 멈췄다가 이어서 할 수 있습니다.' },
+  'acct.reviewOpen':  { en: 'Open review',         ko: '검수 시작' },
+  'acct.failed':      { en: 'Sign-in did not finish. Please try again.',
+                        ko: '로그인이 완료되지 않았습니다. 다시 시도해 주세요.' },
+  'acct.unavailable': { en: 'Sign-in is not available yet.', ko: '아직 로그인을 사용할 수 없습니다.' },
 
   // Word-part types (badges, sheet, term page)
   'parts.prefix': { en: 'Prefix', ko: '접두사' },

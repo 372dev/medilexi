@@ -1,11 +1,11 @@
+import { normalizeUrl } from './supabase-url'
+
 /**
  * Server-only Supabase access.
  *
  * Deliberately a plain `fetch` against PostgREST rather than @supabase/supabase-js:
- * there is no local Node in this project's working environment, so a new runtime
- * dependency could only be validated by a Vercel deploy. An insert is one HTTP
- * call, so the SDK buys nothing here. It earns its place when auth arrives
- * (session handling, OAuth callbacks) - add it then, with the accounts work.
+ * each call here is one HTTP request, so the SDK buys nothing. The SDK is used
+ * only for sign-in and sessions, in supabase-auth.ts.
  *
  * NEVER import this from a client component. The service-role key bypasses RLS.
  */
@@ -22,15 +22,7 @@ export type SubmissionRow = {
   note?: string | null
 }
 
-/**
- * Supabase's API settings page shows the REST endpoint
- * (`https://x.supabase.co/rest/v1/`), which is an easy thing to paste when the
- * Project URL is wanted. Accept either: strip a trailing `/rest/v1` and any
- * trailing slash, so the caller can always append its own path.
- */
-export function normalizeUrl(raw: string): string {
-  return raw.trim().replace(/\/+$/, '').replace(/\/rest\/v1$/i, '')
-}
+export { normalizeUrl }
 
 /** Read env lazily: at module scope this would throw during `next build`. */
 function config() {
@@ -272,4 +264,13 @@ export async function reviewedKeys(lang: string): Promise<Set<string>> {
     rows.forEach((r) => out.add(r.en_h))
     if (rows.length < PAGE) return out
   }
+}
+
+/** Languages the account holds the reviewer role for (migration 0005). */
+export async function listReviewerLangs(userId: string): Promise<string[]> {
+  const res = await rest(
+    `user_roles?user_id=eq.${encodeURIComponent(userId)}&role=eq.reviewer&select=lang&order=lang.asc`,
+  )
+  if (!res.ok) throw new Error(`Roles fetch failed with status ${res.status}`)
+  return ((await res.json()) as { lang: string }[]).map((r) => r.lang)
 }

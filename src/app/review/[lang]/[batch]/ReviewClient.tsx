@@ -310,7 +310,7 @@ export default function ReviewClient({
           return (
             <article
               key={e.k}
-              className={`b-card overflow-hidden${packet && e.fg.length ? ' rv-hl' : ''}${s?.v === 'ok' ? ' rv-ok' : ''}${s?.v === 'fix' ? ' rv-fix' : ''}`}
+              className={`b-card overflow-hidden${s?.v === 'ok' ? ' rv-ok' : ''}${s?.v === 'fix' ? ' rv-fix' : ''}`}
             >
               <div className="flex flex-wrap items-baseline gap-2 px-4 pt-3">
                 <span className="rv-idx">{String(i + 1).padStart(2, '0')}</span>
@@ -319,6 +319,9 @@ export default function ReviewClient({
                 </span>
                 <CopyButton text={e.k} label={c.copy} done={c.copied} />
                 <span className="ml-auto flex flex-wrap gap-1.5">
+                  {s?.v && (
+                    <span className={`rv-state rv-state--${s.v}`}>{s.v === 'ok' ? c.correct : c.toFix}</span>
+                  )}
                   <span className={`b-lvl b-lvl--${e.lv}`}>{c.levels[e.lv]}</span>
                   {!packet && e.fg.map((f) => (
                     <span key={f} className="rv-flag" title={c.flagHelp[f]}>

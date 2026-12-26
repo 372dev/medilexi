@@ -489,9 +489,17 @@ body.day .b-part--s { color: #991B1B; }
 }
 .rv-fill { display: block; height: 100%; background: var(--b-primary); transition: width .25s; }
 
-/* Verdict colours the whole card edge so progress is visible while scrolling */
-.rv-ok  { border-color: var(--b-primary); }
-.rv-fix { border-color: var(--b-amber); }
+/* A judged card changes colour as a whole (OK teal, to-fix amber), so the
+   reviewer sees at a glance how far they got while scrolling up and down. */
+.rv-ok  { border-color: var(--b-primary); background: color-mix(in srgb, var(--b-primary) 13%, var(--b-panel)); }
+.rv-fix { border-color: var(--b-amber);   background: color-mix(in srgb, var(--b-amber) 18%, var(--b-panel)); }
+.rv-ok .rv-cell, .rv-ok .rv-head   { background: color-mix(in srgb, var(--b-primary) 9%, var(--b-bg)); }
+.rv-fix .rv-cell, .rv-fix .rv-head { background: color-mix(in srgb, var(--b-amber) 12%, var(--b-bg)); }
+.rv-state {
+  font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 999px; color: var(--b-panel);
+}
+.rv-state--ok  { background: var(--b-primary); }
+.rv-state--fix { background: var(--b-amber); }
 
 .rv-idx { font-size: 0.72rem; color: var(--b-dim); font-variant-numeric: tabular-nums; }
 .rv-flag {
@@ -580,9 +588,6 @@ body.day .rv-cnt--over { color: #991B1B; }
 .rv-legend { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 0.8rem; align-items: baseline; font-size: 0.86rem; }
 @media (max-width: 560px) { .rv-legend { grid-template-columns: 1fr; gap: 0.15rem; } }
 
-/* Weekly packets: a highlighted (doubtful) entry gets a thick amber left edge,
-   so attention goes where it is needed. */
-.rv-hl { border-left: 4px solid var(--b-amber); }
 .rv-copy {
   position: relative; display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem;
   border-radius: 8px; border: 1px solid var(--b-border); background: transparent;
